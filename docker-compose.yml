@@ -1,0 +1,50 @@
+services:
+  # Gitea service
+  gitea:
+    image: gitea/gitea:latest
+    container_name: gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - ./gitea/data:/data
+    ports:
+      - "4080:3000"   # Host port 4080 → container port 3000
+      - "222:22"
+    restart: unless-stopped
+
+  # Woodpecker server
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    container_name: woodpecker-server
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_GITEA=true
+      - WOODPECKER_GITEA_URL=http://localhost:4080   # must match Gitea host port
+      - WOODPECKER_GITEA_CLIENT=94c3001c-22e0-430a-88ed-141f54fbed9d
+      - WOODPECKER_GITEA_SECRET=gto_355w5cxa74tstm3fpxfrvht75uv5s67opkn5uha4ac52e67tugcq
+      - WOODPECKER_ADMIN=devops
+      - WOODPECKER_AGENT_SECRET=mysecret
+      - WOODPECKER_SERVER_ADDR=:8000
+      - WOODPECKER_HOST=http://localhost:8000
+    volumes:
+      - ./woodpecker:/var/lib/woodpecker
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    depends_on:
+      - gitea
+    restart: unless-stopped
+
+  # Woodpecker agent
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=mysecret
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - woodpecker-server
+    restart: unless-stopped
